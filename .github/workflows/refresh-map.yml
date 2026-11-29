@@ -23,7 +23,7 @@ jobs:
       id-token: write
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment_retry.outputs.page_url || steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -61,6 +61,21 @@ jobs:
           exit 1
       - name: Publish stable image URL
         id: deployment
-        uses: actions/deploy-pages@v4
+        continue-on-error: true
+        uses: actions/deploy-pages@v5.0.1
         with:
           artifact_name: pages-${{ github.run_id }}-${{ github.run_attempt }}
+      # The REST artifact list can be current before the Pages action's artifact
+      # service sees the upload. A page_url means a deployment was already created.
+      - name: Wait before retrying Pages publication
+        if: ${{ steps.deployment.outcome == 'failure' && steps.deployment.outputs.page_url == '' }}
+        run: sleep 20
+      - name: Retry Pages publication
+        id: deployment_retry
+        if: ${{ steps.deployment.outcome == 'failure' && steps.deployment.outputs.page_url == '' }}
+        uses: actions/deploy-pages@v5.0.1
+        with:
+          artifact_name: pages-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Report a failed deployment that had already started
+        if: ${{ steps.deployment.outcome == 'failure' && steps.deployment.outputs.page_url != '' }}
+        run: exit 1
