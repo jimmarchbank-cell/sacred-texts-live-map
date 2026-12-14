@@ -2,8 +2,11 @@ name: Refresh public heat map
 on:
   workflow_dispatch:
   schedule:
-    # Retry publication later in the day if a morning source refresh was delayed.
-    - cron: '47 12,18 * * *'
+    # Separate UTC slots, each with a follow-up after the next hourly source refresh.
+    - cron: '47 12 * * *'
+    - cron: '23 14 * * *'
+    - cron: '47 18 * * *'
+    - cron: '23 20 * * *'
   push:
     branches: [main]
     paths: ['update_map.py', '.github/workflows/refresh-map.yml']
